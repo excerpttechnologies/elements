@@ -1,0 +1,430 @@
+// Elements Electromech Pvt. Ltd. content platform.
+// Local development uses SQLite so the project runs without external services.
+// See README.md for the PostgreSQL migration path before production deployment.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  role         String    @default("ADMIN")
+  permissions  String? // Optional JSON array overriding role defaults
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  projectsCreated    Project[]         @relation("ProjectCreatedBy")
+  projectsUpdated    Project[]         @relation("ProjectUpdatedBy")
+  servicesCreated    Service[]         @relation("ServiceCreatedBy")
+  servicesUpdated    Service[]         @relation("ServiceUpdatedBy")
+  mediaUploaded      MediaAsset[]
+  auditLogs          AuditLog[]
+  pagesCreated       Page[]            @relation("PageCreatedBy")
+  pagesUpdated       Page[]            @relation("PageUpdatedBy")
+  inquiryAssignments Inquiry[]         @relation("InquiryAssignee")
+  inquiryActivities  InquiryActivity[]
+  contentRevisions   ContentRevision[]
+  loginHistory       LoginHistory[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  permissions String // JSON array of permission keys
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  email     String
+  ip        String?
+  success   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model Project {
+  id                 String    @id @default(cuid())
+  slug               String    @unique
+  name               String
+  location           String?
+  projectType        String?
+  clientName         String?
+  sourceServices     String? // Exact services wording from the company profile
+  status             String    @default("COMPLETED") // COMPLETED | ONGOING | ON_HOLD | ARCHIVED
+  description        String?
+  featured           Boolean   @default(false)
+  published          Boolean   @default(true)
+  sourceDate         DateTime?
+  verificationStatus String    @default("SOURCE_ONLY") // SOURCE_ONLY | NEEDS_REVIEW | VERIFIED
+  verificationNotes  String?
+  seoTitle           String?
+  seoDescription     String?
+  sortOrder          Int       @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  createdById        String?
+  updatedById        String?
+
+  createdBy AdminUser?       @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy AdminUser?       @relation("ProjectUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  services  ProjectService[]
+  media     ProjectMedia[]
+  inquiries Inquiry[]
+
+  @@index([published, status])
+  @@index([published, featured])
+  @@index([clientName])
+  @@index([location])
+  @@index([sortOrder])
+}
+
+model Service {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  summary        String
+  body           String
+  imageUrl       String?
+  featured       Boolean  @default(false)
+  seoTitle       String?
+  seoDescription String?
+  sortOrder      Int      @default(0)
+  published      Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdById    String?
+  updatedById    String?
+
+  createdBy AdminUser?       @relation("ServiceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy AdminUser?       @relation("ServiceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  projects  ProjectService[]
+
+  @@index([published, sortOrder])
+}
+
+model ProjectService {
+  projectId String
+  serviceId String
+  sortOrder Int    @default(0)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, serviceId])
+  @@index([serviceId])
+}
+
+model MediaAsset {
+  id           String   @id @default(cuid())
+  storageKey   String   @unique
+  url          String
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  alt          String
+  caption      String?
+  folder       String   @default("General")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  uploadedById String?
+
+  uploadedBy   AdminUser?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  projectMedia ProjectMedia[]
+  clientLogos  Client[]
+  portraits    TeamMember[]
+
+  @@index([createdAt])
+}
+
+model ProjectMedia {
+  id        String  @id @default(cuid())
+  projectId String
+  mediaId   String
+  caption   String?
+  sortOrder Int     @default(0)
+
+  project Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  media   MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, mediaId])
+  @@index([projectId, sortOrder])
+  @@index([mediaId])
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  logoMediaId String?
+  visible     Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  sourceNotes String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  logo MediaAsset? @relation(fields: [logoMediaId], references: [id], onDelete: SetNull)
+
+  @@index([visible, sortOrder])
+}
+
+model TeamMember {
+  id              String   @id @default(cuid())
+  name            String
+  role            String?
+  bio             String
+  portraitMediaId String?
+  sortOrder       Int      @default(0)
+  published       Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  portrait MediaAsset? @relation(fields: [portraitMediaId], references: [id], onDelete: SetNull)
+
+  @@index([published, sortOrder])
+}
+
+model PageContent {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  title       String?
+  body        String
+  published   Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+model PolicyCommitment {
+  id        String   @id @default(cuid())
+  policy    String // HSE | QUALITY
+  text      String
+  sortOrder Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([policy, published, sortOrder])
+}
+
+model CompanyMetric {
+  id         String    @id @default(cuid())
+  label      String
+  value      String
+  note       String?
+  sourceDate DateTime?
+  sortOrder  Int       @default(0)
+  published  Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model Accomplishment {
+  id                 String   @id @default(cuid())
+  title              String
+  description        String
+  year               String?
+  sortOrder          Int      @default(0)
+  published          Boolean  @default(true)
+  verificationStatus String   @default("SOURCE_ONLY")
+  verificationNotes  String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model Inquiry {
+  id                 String    @id @default(cuid())
+  name               String
+  company            String?
+  email              String
+  phone              String?
+  inquiryType        String
+  projectLocation    String?
+  message            String
+  consentAt          DateTime
+  status             String    @default("NEW") // NEW | ASSIGNED | IN_PROGRESS | FOLLOW_UP | RESPONDED | CONVERTED | CLOSED | SPAM
+  priority           String    @default("NORMAL") // LOW | NORMAL | HIGH | URGENT
+  category           String?
+  assignedToId       String?
+  followUpAt         DateTime?
+  projectId          String?
+  reference          String?
+  internalNotes      String?
+  notificationStatus String    @default("PENDING") // PENDING | SENT | FAILED | NOT_CONFIGURED
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  assignedTo AdminUser?        @relation("InquiryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  project    Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  activities InquiryActivity[]
+
+  @@index([status, createdAt])
+  @@index([assignedToId])
+  @@index([createdAt])
+}
+
+model InquiryActivity {
+  id         String   @id @default(cuid())
+  inquiryId  String
+  actorId    String?
+  actorEmail String?
+  type       String   @default("NOTE") // NOTE | STATUS | ASSIGNMENT | FOLLOW_UP | CREATED | EMAIL
+  detail     String
+  createdAt  DateTime @default(now())
+
+  inquiry Inquiry    @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  actor   AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([inquiryId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entityType String
+  entityId   String
+  detail     String?
+  createdAt  DateTime @default(now())
+
+  actor AdminUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model Page {
+  id             String    @id @default(cuid())
+  title          String
+  slug           String    @unique
+  status         String    @default("DRAFT") // DRAFT | PENDING_REVIEW | APPROVED | PUBLISHED | SCHEDULED | ARCHIVED
+  isHome         Boolean   @default(false)
+  excerpt        String?
+  seoTitle       String?
+  seoDescription String?
+  ogImageUrl     String?
+  publishedAt    DateTime?
+  scheduledAt    DateTime?
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  createdBy AdminUser?    @relation("PageCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy AdminUser?    @relation("PageUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  sections  PageSection[]
+
+  @@index([status, isHome])
+  @@index([updatedAt])
+}
+
+model PageSection {
+  id        String   @id @default(cuid())
+  pageId    String
+  type      String
+  label     String?
+  sortOrder Int      @default(0)
+  visible   Boolean  @default(true)
+  settings  String   @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}
+
+model ContentRevision {
+  id          String   @id @default(cuid())
+  entityType  String
+  entityId    String
+  title       String?
+  snapshot    String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  createdBy AdminUser? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model NavigationItem {
+  id        String   @id @default(cuid())
+  menu      String // HEADER | FOOTER
+  label     String
+  href      String
+  sortOrder Int      @default(0)
+  visible   Boolean  @default(true)
+  external  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([menu, visible, sortOrder])
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  quote     String
+  author    String
+  company   String?
+  role      String?
+  approved  Boolean  @default(false)
+  published Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, approved, sortOrder])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  message   String
+  href      String?
+  type      String   @default("SYSTEM")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([read, createdAt])
+}
+
+model Redirect {
+  id         String   @id @default(cuid())
+  fromPath   String   @unique
+  toPath     String
+  statusCode Int      @default(301)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
