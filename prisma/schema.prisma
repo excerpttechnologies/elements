@@ -1,3 +1,4 @@
+
 // Elements Electromech Pvt. Ltd. content platform.
 // Local development uses SQLite so the project runs without external services.
 // See README.md for the PostgreSQL migration path before production deployment.
@@ -17,7 +18,7 @@ model AdminUser {
   name         String?
   passwordHash String
   role         String    @default("ADMIN")
-  permissions  String? // Optional JSON array overriding role defaults
+  permissions  String?
   active       Boolean   @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
@@ -42,7 +43,7 @@ model Role {
   key         String   @unique
   name        String
   description String?
-  permissions String // JSON array of permission keys
+  permissions String
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -69,13 +70,13 @@ model Project {
   location           String?
   projectType        String?
   clientName         String?
-  sourceServices     String? // Exact services wording from the company profile
-  status             String    @default("COMPLETED") // COMPLETED | ONGOING | ON_HOLD | ARCHIVED
+  sourceServices     String?
+  status             String    @default("COMPLETED")
   description        String?
   featured           Boolean   @default(false)
   published          Boolean   @default(true)
   sourceDate         DateTime?
-  verificationStatus String    @default("SOURCE_ONLY") // SOURCE_ONLY | NEEDS_REVIEW | VERIFIED
+  verificationStatus String    @default("SOURCE_ONLY")
   verificationNotes  String?
   seoTitle           String?
   seoDescription     String?
@@ -215,7 +216,7 @@ model PageContent {
 
 model PolicyCommitment {
   id        String   @id @default(cuid())
-  policy    String // HSE | QUALITY
+  policy    String
   text      String
   sortOrder Int      @default(0)
   published Boolean  @default(true)
@@ -271,15 +272,15 @@ model Inquiry {
   projectLocation    String?
   message            String
   consentAt          DateTime
-  status             String    @default("NEW") // NEW | ASSIGNED | IN_PROGRESS | FOLLOW_UP | RESPONDED | CONVERTED | CLOSED | SPAM
-  priority           String    @default("NORMAL") // LOW | NORMAL | HIGH | URGENT
+  status             String    @default("NEW")
+  priority           String    @default("NORMAL")
   category           String?
   assignedToId       String?
   followUpAt         DateTime?
   projectId          String?
   reference          String?
   internalNotes      String?
-  notificationStatus String    @default("PENDING") // PENDING | SENT | FAILED | NOT_CONFIGURED
+  notificationStatus String    @default("PENDING")
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -297,7 +298,7 @@ model InquiryActivity {
   inquiryId  String
   actorId    String?
   actorEmail String?
-  type       String   @default("NOTE") // NOTE | STATUS | ASSIGNMENT | FOLLOW_UP | CREATED | EMAIL
+  type       String   @default("NOTE")
   detail     String
   createdAt  DateTime @default(now())
 
@@ -327,7 +328,7 @@ model Page {
   id             String    @id @default(cuid())
   title          String
   slug           String    @unique
-  status         String    @default("DRAFT") // DRAFT | PENDING_REVIEW | APPROVED | PUBLISHED | SCHEDULED | ARCHIVED
+  status         String    @default("DRAFT")
   isHome         Boolean   @default(false)
   excerpt        String?
   seoTitle       String?
@@ -380,7 +381,7 @@ model ContentRevision {
 
 model NavigationItem {
   id        String   @id @default(cuid())
-  menu      String // HEADER | FOOTER
+  menu      String
   label     String
   href      String
   sortOrder Int      @default(0)
